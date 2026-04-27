@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Soutenance – Système de Gestion E-Commerce</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0f1e;
+    --surface: #111827;
+    --card: #1a2235;
+    --accent: #3b82f6;
+    --accent2: #06b6d4;
+    --green: #10b981;
+    --yellow: #f59e0b;
+    --red: #ef4444;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --border: rgba(59,130,246,0.2);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+    display: flex;
+  }
+
+  /* ── LAYOUT ──────────────────────────────────── */
+  #main-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    position: relative;
+  }
+
+  /* ── NOTES PANEL ─────────────────────────────── */
+  #notes-panel {
+    width: 320px;
+    flex-shrink: 0;
+    background: #080d1a;
+    border-left: 1px solid rgba(16,185,129,.25);
+    display: flex;
+    flex-direction: column;
+    transition: width .3s ease;
+    overflow: hidden;
+  }
+  #notes-panel.hidden { width: 0; border: none; }
+
+  .notes-panel-header {
+    padding: 16px 18px 12px;
+    border-bottom: 1px solid rgba(16,185,129,.15);
+    display: flex; align-items: center; justify-content: space-between;
+    flex-shrink: 0;
+  }
+  .notes-panel-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 12px; font-weight: 700;
+    color: #10b981; letter-spacing: 2px; text-transform: uppercase;
+  }
+  .notes-close-btn {
+    background: none; border: none; color: #475569;
+    cursor: pointer; font-size: 18px; line-height: 1;
+    padding: 2px 6px; border-radius: 6px;
+    transition: color .2s;
+  }
+  .notes-close-btn:hover { color: #f1f5f9; }
+
+  .notes-current {
+    padding: 16px 18px;
+    border-bottom: 1px solid rgba(255,255,255,.06);
+    flex-shrink: 0;
+  }
+  .notes-current-label {
+    font-size: 10px; font-weight: 700; color: #10b981;
+    letter-spacing: 2px; text-transform: uppercase; margin-bottom: 8px;
+  }
+  .notes-current-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px; font-weight: 800;
+    color: #fff; margin-bottom: 4px;
+    line-height: 1.1;
+  }
+  .notes-current-text {
+    font-size: 13px; color: #a7f3d0; line-height: 1.7;
+  }
+
+  .notes-list {
+    flex: 1; overflow-y: auto; padding: 10px 10px;
+  }
+  .notes-list::-webkit-scrollbar { width: 4px; }
+  .notes-list::-webkit-scrollbar-track { background: transparent; }
+  .notes-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 4px; }
+
+  .note-row {
+    display: flex; gap: 10px; padding: 10px 10px;
+    border-radius: 8px; margin-bottom: 4px;
+    cursor: pointer; transition: background .15s;
+    border: 1px solid transparent;
+  }
+  .note-row:hover { background: rgba(255,255,255,.04); }
+  .note-row.active {
+    background: rgba(16,185,129,.08);
+    border-color: rgba(16,185,129,.2);
+  }
+  .note-row-num {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: rgba(255,255,255,.08); color: #64748b;
+    font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; margin-top: 1px;
+  }
+  .note-row.active .note-row-num { background: rgba(16,185,129,.25); color: #10b981; }
+  .note-row-title {
+    font-size: 11px; font-weight: 700; color: #475569; margin-bottom: 3px;
+  }
+  .note-row.active .note-row-title { color: #34d399; }
+  .note-row-preview {
+    font-size: 11px; color: #334155; line-height: 1.4;
+    display: -webkit-box; -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .note-row.active .note-row-preview { color: #6ee7b7; -webkit-line-clamp: unset; overflow: visible; }
+
+  /* ── SLIDES ─────────────────────────────────── */
+  .slides { width: 100%; flex: 1; position: relative; }
+
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    padding: 48px 64px;
+    opacity: 0; pointer-events: none;
+    transition: opacity .45s ease, transform .45s ease;
+    transform: translateX(60px);
+  }
+  .slide.active {
+    opacity: 1; pointer-events: all; transform: translateX(0);
+  }
+  .slide.exit {
+    opacity: 0; transform: translateX(-60px);
+  }
+
+  /* ── HEADER ──────────────────────────────────── */
+  .slide-header {
+    display: flex; align-items: center; gap: 16px;
+    margin-bottom: 36px;
+  }
+  .slide-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px; font-weight: 700;
+    color: var(--accent);
+    background: rgba(59,130,246,.12);
+    border: 1px solid var(--border);
+    padding: 4px 12px; border-radius: 20px;
+    letter-spacing: 2px;
+  }
+  .slide-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(22px, 3vw, 34px);
+    font-weight: 800; line-height: 1.15;
+    background: linear-gradient(135deg, #fff 40%, var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .slide-subtitle {
+    font-size: 14px; color: var(--muted); margin-top: 4px;
+  }
+
+  /* ── BODY GRID ───────────────────────────────── */
+  .slide-body {
+    flex: 1; display: grid;
+    gap: 20px;
+    align-content: start;
+  }
+  .slide-body.cols-2 { grid-template-columns: 1fr 1fr; }
+  .slide-body.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+  /* ── CARD ────────────────────────────────────── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px 24px;
+    position: relative; overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+  }
+  .card-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px; font-weight: 700;
+    color: var(--accent2); letter-spacing: 1.5px;
+    text-transform: uppercase; margin-bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card ul { list-style: none; }
+  .card ul li {
+    font-size: 14px; color: #cbd5e1;
+    padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.05);
+    display: flex; align-items: flex-start; gap: 10px; line-height: 1.5;
+  }
+  .card ul li:last-child { border-bottom: none; }
+  .card ul li::before {
+    content: '▸';
+    color: var(--accent); font-size: 11px; margin-top: 3px; flex-shrink: 0;
+  }
+
+  /* ── SPEAKER NOTES (cachées dans la fenêtre principale) ── */
+  .notes-box { display: none; }
+
+  /* ── BADGE / TAG ─────────────────────────────── */
+  .badge {
+    display: inline-block;
+    font-size: 11px; font-weight: 700;
+    padding: 3px 10px; border-radius: 20px;
+    letter-spacing: .5px;
+  }
+  .badge-blue { background: rgba(59,130,246,.15); color: #93c5fd; border: 1px solid rgba(59,130,246,.3); }
+  .badge-cyan { background: rgba(6,182,212,.15); color: #67e8f9; border: 1px solid rgba(6,182,212,.3); }
+  .badge-green { background: rgba(16,185,129,.15); color: #6ee7b7; border: 1px solid rgba(16,185,129,.3); }
+  .badge-yellow { background: rgba(245,158,11,.15); color: #fcd34d; border: 1px solid rgba(245,158,11,.3); }
+
+  /* ── HERO (slide 1) ──────────────────────────── */
+  .hero {
+    flex: 1; display: flex; flex-direction: column;
+    justify-content: center; align-items: center; text-align: center;
+    gap: 20px; position: relative;
+  }
+  .hero-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(32px, 5vw, 58px); font-weight: 800; line-height: 1.1;
+    background: linear-gradient(135deg, #fff 30%, var(--accent) 70%, var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .hero-sub {
+    font-size: 16px; color: var(--muted); max-width: 600px; line-height: 1.6;
+  }
+  .hero-tags { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .glow-circle {
+    position: absolute;
+    width: 400px; height: 400px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(59,130,246,.12) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  /* ── DB TABLE ────────────────────────────────── */
+  .db-table {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; overflow: hidden; font-size: 13px;
+  }
+  .db-table-head {
+    background: rgba(59,130,246,.15);
+    padding: 8px 16px; font-weight: 700;
+    color: var(--accent2); font-family: 'Syne', sans-serif;
+    font-size: 12px; letter-spacing: 1px;
+    display: flex; gap: 12px; align-items: center;
+  }
+  .db-table-row {
+    padding: 8px 16px; color: #94a3b8;
+    border-top: 1px solid rgba(255,255,255,.05);
+    display: flex; gap: 12px; align-items: center;
+  }
+  .db-col-pk { color: var(--yellow); font-weight: 700; }
+  .db-col-fk { color: var(--accent); }
+  .db-col-name { color: var(--text); flex: 1; }
+  .db-col-type { color: var(--muted); font-family: monospace; font-size: 12px; }
+
+  /* ── SECURITY ────────────────────────────────── */
+  .sec-item {
+    display: flex; gap: 16px; align-items: flex-start;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 20px;
+  }
+  .sec-icon {
+    width: 40px; height: 40px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; flex-shrink: 0;
+  }
+  .sec-icon.red { background: rgba(239,68,68,.15); }
+  .sec-icon.blue { background: rgba(59,130,246,.15); }
+  .sec-icon.green { background: rgba(16,185,129,.15); }
+  .sec-label { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+  .sec-desc { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  code {
+    font-family: monospace; font-size: 12px;
+    background: rgba(255,255,255,.08); padding: 2px 7px;
+    border-radius: 4px; color: #93c5fd;
+  }
+
+  /* ── NAVIGATION ──────────────────────────────── */
+  .nav {
+    position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 16px;
+    background: rgba(17,24,39,.85); backdrop-filter: blur(20px);
+    border: 1px solid var(--border);
+    border-radius: 50px; padding: 10px 24px;
+    z-index: 100;
+  }
+  .nav-btn {
+    background: none; border: 1px solid var(--border);
+    color: var(--text); padding: 8px 20px;
+    border-radius: 30px; font-family: 'DM Sans', sans-serif;
+    font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: all .2s;
+  }
+  .nav-btn:hover { background: var(--accent); border-color: var(--accent); }
+  .nav-btn:disabled { opacity: .3; cursor: not-allowed; }
+  .nav-counter {
+    font-family: 'Syne', sans-serif; font-size: 13px;
+    color: var(--muted); min-width: 60px; text-align: center;
+  }
+
+  /* ── PROGRESS BAR ────────────────────────────── */
+  .progress {
+    position: fixed; top: 0; left: 0; right: 0; height: 3px;
+    background: rgba(255,255,255,.06);
+    z-index: 200;
+  }
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width .4s ease;
+  }
+
+  /* ── FLOW DIAGRAM ────────────────────────────── */
+  .flow {
+    display: flex; align-items: center; justify-content: center;
+    gap: 0; flex-wrap: wrap;
+  }
+  .flow-step {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 18px;
+    text-align: center; min-width: 110px;
+  }
+  .flow-step-icon { font-size: 24px; margin-bottom: 6px; }
+  .flow-step-label { font-size: 13px; font-weight: 700; color: var(--text); }
+  .flow-step-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .flow-arrow {
+    color: var(--accent); font-size: 20px; padding: 0 8px;
+  }
+
+  /* ── CONCLUSION GRID ─────────────────────────── */
+  .conclusion-item {
+    text-align: center; padding: 20px 16px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+  .conclusion-icon { font-size: 32px; margin-bottom: 10px; }
+  .conclusion-label { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700; }
+  .conclusion-desc { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+
+  /* ── BG DECORATION ───────────────────────────── */
+  .bg-grid {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image: linear-gradient(rgba(59,130,246,.04) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(59,130,246,.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+  #main-area, #notes-panel { position: relative; z-index: 1; }
+  .slides { position: relative; }
+</style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+<div class="progress"><div class="progress-bar" id="bar"></div></div>
+
+<div class="slides" id="slides">
+
+  <!-- ══ SLIDE 1 ── TITRE ══════════════════════ -->
+  <div class="slide active" id="s1">
+    <div class="hero">
+      <div class="glow-circle"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:8px">
+        <span class="badge badge-blue">PHP · PDO</span>
+        <span class="badge badge-cyan">MySQL</span>
+        <span class="badge badge-green">Bootstrap 5</span>
+      </div>
+      <h1 class="hero-title">Système de Gestion<br>E-Commerce</h1>
+      <p class="hero-sub">Présentation de soutenance<br>Authentification · CRUD · Sécurité · Contrôle d'accès</p>
+      <div class="hero-tags">
+        <span class="badge badge-yellow">🔐 Authentification</span>
+        <span class="badge badge-blue">🛒 Boutique</span>
+        <span class="badge badge-green">📊 Dashboard Admin</span>
+        <span class="badge badge-cyan">🛡️ Sécurisé</span>
+      </div>
+    </div>
+    <div class="notes-box">
+      <div class="notes-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>Notes de présentation</div>
+      <p class="notes-text">« Bonjour, je m'appelle [Votre Nom]. Aujourd'hui je vais vous présenter mon projet : un Système de Gestion E-Commerce complet, développé en PHP avec PDO, MySQL pour la base de données, et Bootstrap 5 pour l'interface. Ce projet couvre les besoins réels d'une boutique en ligne : gérer les produits, les utilisateurs, et garantir la sécurité des données. »</p>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 2 ── PROBLÉMATIQUE ══════════════ -->
+  <div class="slide" id="s2">
+    <div class="slide-header">
+      <span class="slide-num">02 / 10</span>
+      <div>
+        <div class="slide-title">Problématique & Objectifs</div>
+        <div class="slide-subtitle">Pourquoi ce projet ?</div>
+      </div>
+    </div>
+    <div class="slide-body cols-2">
+      <div class="card">
+        <div class="card-title">❓ Le Problème</div>
+        <ul>
+          <li>Gérer une boutique en ligne sans outil centralisé est difficile</li>
+          <li>Les admins ont besoin d'un tableau de bord clair pour les produits</li>
+          <li>Les clients ont besoin d'une expérience d'achat simple et agréable</li>
+          <li>La sécurité des données (mots de passe, injections) est critique</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title">🎯 Nos Objectifs</div>
+        <ul>
+          <li>Créer un système avec deux rôles : <strong>Admin</strong> et <strong>Client</strong></li>
+          <li>Permettre la gestion complète des produits (CRUD)</li>
+          <li>Offrir une boutique visuelle et facile à utiliser</li>
+          <li>Sécuriser toutes les données et les routes de l'application</li>
+        </ul>
+      </div>
+    </div>
+    <div class="notes-box" style="margin-top:20px">
+      <div class="notes-label">📝 Notes</div>
+      <p class="notes-text">« Ce projet répond à un besoin concret : comment créer une plateforme qui serve à la fois l'administrateur qui gère le stock, et le client qui veut acheter facilement ? J'ai choisi de séparer clairement ces deux rôles pour que chacun ait exactement les fonctions dont il a besoin, ni plus, ni moins. »</p>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 3 ── STACK TECHNIQUE ═══════════ -->
+  <div class="slide" id="s3">
+    <div class="slide-header">
+      <span class="slide-num">03 / 10</span>
+      <div>
+        <div class="slide-title">Stack Technique</div>
+        <div class="slide-subtitle">Les technologies choisies et pourquoi</div>
+      </div>
+    </div>
+    <div class="slide-body cols-3">
+      <div class="card">
+        <div class="card-title">🐘 PHP + PDO</div>
+        <ul>
+          <li>Langage côté serveur robuste et largement utilisé</li>
+          <li>PDO : interface sécurisée pour la base de données</li>
+          <li>Supporte les <strong>requêtes préparées</strong></li>
+          <li>Gratuit et open-source</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title">🗄️ MySQL</div>
+        <ul>
+          <li>Système de base de données relationnelle</li>
+          <li>Tables liées par des <strong>clés étrangères</strong></li>
+          <li>SQL puissant avec JOINs pour des requêtes complexes</li>
+          <li>Performant et fiable pour les e-commerces</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title">🎨 Bootstrap 5</div>
+        <ul>
+          <li>Framework CSS moderne et réactif</li>
+          <li>Composants prêts : cartes, tableaux, boutons</li>
+          <li>Interface responsive sur mobile et desktop</li>
+          <li>Développement rapide de l'UI</li>
+        </ul>
+      </div>
+    </div>
+    <div class="notes-box" style="margin-top:20px">
+      <div class="notes-label">📝 Notes</div>
+      <p class="notes-text">« J'ai choisi PHP car c'est un langage mature, idéal pour le web côté serveur. PDO m'a permis de sécuriser toutes mes requêtes. MySQL est parfait pour stocker des données relationnelles. Et Bootstrap 5 m'a fait gagner beaucoup de temps sur la partie visuelle, tout en garantissant une interface propre et professionnelle. »</p>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 4 ── ARCHITECTURE DB ═══════════ -->
+  <div class="slide" id="s4">
+    <div class="slide-header">
+      <span class="slide-num">04 / 10</span>
+      <div>
+        <div class="slide-title">Architecture de la Base de Données</div>
+        <div class="slide-subtitle">3 tables relationnelles avec clés étrangères</div>
+      </div>
+    </div>
+    <div class="slide-body cols-3" style="align-items:start">
+      <div>
+        <div class="db-table">
+          <div class="db-table-head">🧑 users</div>
+          <div class="db-table-row"><span class="db-col-pk">PK</span><span class="db-col-name">id</span><span class="db-col-type">INT</span></div>
+          <div class="db-table-row"><span style="width:28px"></span><span class="db-col-name">nom</span><span class="db-col-type">VARCHAR</span></div>
+          <div class="db-table-row"><span style="width:28px"></span><span class="db-col-name">email</span><span class="db-col-type">VARCHAR</span></div>
+          <div class="db-table-row"><span style="width:28px"></span><span class="db-col-name">password</span><span class="db-col-type">VARCHAR</span></div>
+          <div class="db-table-row"><span style="width:28px"></span><span class="db-col-name">role</span><span class="db-col-type">ENUM</span></div>
+        </div>
+        <div style="margin-top:10px;font-size:12px;color:var(--muted);line-height:1.6;padding:0 4px">
+          ▸ Le champ <code>role</code> peut être <code>admin</code> ou <code>client</code><br>
+          ▸ Le mot de passe est hashé avec <code>bcrypt</code>
+        </div>
+      </div>
+      <div>
+        <div class="db-table">
+          <div class="db-table-head">📦 products</div>
+          <div class="db-table-row"><span class="db-col-pk">PK</span><span class="db-col-name">id</span><span class="db-col-type">INT</span></div>
+          <div class="db-table-row"><span style="width:28px"></span><span class="db-col-name">nom</span><span class="db-col-type">VARCHAR</span></div>
+          <div class="db-table-row"><span style="width:28px"></span><span class="db-col-name">description</span><span class="db-col-type">TEXT</span></div>
+          <div class="db-table-row"><span style="width:28px"></span><span class="db-col-name">prix</span><span class="db-col-type">DECIMAL</span></div>
+          <div class="db-table-row"><span class="db-col-fk">FK</span><span class="db-col-name">category_id</span><span class="db-col-type">INT</span></div>
+        </div>
+        <div style="margin-top:10px;font-size:12px;color:var(--muted);line-height:1.6;padding:0 4px">
+          ▸ <code>category_id</code> est une clé étrangère<br>
+          ▸ Liée à la table <code>categories</code>
+        </div>
+      </div>
+      <div>
+        <div class="db-table">
+          <div class="db-table-head">🏷️ categories</div>
+          <div class="db-table-row"><span class="db-col-pk">PK</span><span class="db-col-name">id</span><span class="db-col-type">INT</span></div>
+          <div class="db-table-row"><span style="width:28px"></span><span class="db-col-name">nom</span><span class="db-col-type">VARCHAR</span></div>
+          <div class="db-table-row"><span style="width:28px"></span><span class="db-col-name">description</span><span class="db-col-type">TEXT</span></div>
+        </div>
+        <div style="margin-top:10px;font-size:12px;color:var(--muted);line-height:1.6;padding:0 4px">
+          ▸ Table de référence pour classer les produits<br>
+          ▸ Un JOIN affiche le nom de la catégorie
+        </div>
+      </div>
+    </div>
+    <div class="notes-box" style="margin-top:16px">
+      <div class="notes-label">📝 Notes</div>
+      <p class="notes-text">« Ma base de données est relationnelle : les produits sont liés aux catégories via une clé étrangère. Cela évite la duplication des données. Pour afficher un produit avec son nom de catégorie, j'utilise un SQL JOIN. Par exemple : SELECT products.nom, categories.nom FROM products JOIN categories ON products.category_id = categories.id. »</p>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 5 ── AUTHENTIFICATION ══════════ -->
+  <div class="slide" id="s5">
+    <div class="slide-header">
+      <span class="slide-num">05 / 10</span>
+      <div>
+        <div class="slide-title">Authentification & Rôles</div>
+        <div class="slide-subtitle">Système de connexion sécurisé et contrôle d'accès</div>
+      </div>
+    </div>
+    <div class="slide-body" style="gap:16px">
+      <div class="flow" style="gap:8px">
+        <div class="flow-step"><div class="flow-step-icon">🖊️</div><div class="flow-step-label">Formulaire</div><div class="flow-step-sub">Email + Password</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="flow-step-icon">🔍</div><div class="flow-step-label">Vérification</div><div class="flow-step-sub">password_verify()</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="flow-step-icon">🎟️</div><div class="flow-step-label">Session</div><div class="flow-step-sub">$_SESSION['role']</div></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step"><div class="flow-step-icon">🛡️</div><div class="flow-step-label">Redirection</div><div class="flow-step-sub">Admin ou Client</div></div>
+      </div>
+      <div class="slide-body cols-2" style="margin-top:0">
+        <div class="card">
+          <div class="card-title">👑 Rôle Admin</div>
+          <ul>
+            <li>Accès au tableau de bord complet</li>
+            <li>Ajouter, modifier, supprimer des produits</li>
+            <li>Gérer les catégories</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title">🛒 Rôle Client</div>
+          <ul>
+            <li>Accès à la boutique (vue cartes)</li>
+            <li>Voir les produits et leurs détails</li>
+            <li>Ne peut PAS accéder aux pages admin</li>
+            <li>Navigation simple et agréable</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="notes-box" style="margin-top:16px">
+      <div class="notes-label">📝 Notes</div>
+      <p class="notes-text">« Quand un utilisateur se connecte, je vérifie son mot de passe avec password_verify(). Si c'est correct, je stocke son rôle dans la session PHP. Ensuite, chaque page protégée vérifie ce rôle. Si un client essaie d'aller sur /admin, il est automatiquement redirigé. C'est ce que j'appelle le système de "Gardiens de routes". »</p>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 6 ── SÉCURITÉ ═══════════════════ -->
+  <div class="slide" id="s6">
+    <div class="slide-header">
+      <span class="slide-num">06 / 10</span>
+      <div>
+        <div class="slide-title">Sécurité de l'Application</div>
+        <div class="slide-subtitle">3 couches de protection essentielles</div>
+      </div>
+    </div>
+    <div class="slide-body" style="gap:14px">
+      <div class="sec-item">
+        <div class="sec-icon red">💉</div>
+        <div>
+          <div class="sec-label">Protection contre l'Injection SQL</div>
+          <div class="sec-desc">J'utilise les <strong>requêtes préparées PDO</strong> avec <code>prepare()</code> et <code>bindParam()</code>. Les données utilisateur ne sont jamais insérées directement dans le SQL. Même si quelqu'un tape <code>OR 1=1</code>, cela ne fonctionne pas.</div>
+        </div>
+      </div>
+      <div class="sec-item">
+        <div class="sec-icon blue">🔐</div>
+        <div>
+          <div class="sec-label">Mots de Passe Hashés (bcrypt)</div>
+          <div class="sec-desc">Les mots de passe sont stockés hashés avec <code>password_hash()</code> et vérifiés avec <code>password_verify()</code>. Même si la base de données est volée, les mots de passe sont illisibles.</div>
+        </div>
+      </div>
+      <div class="sec-item">
+        <div class="sec-icon green">🧹</div>
+        <div>
+          <div class="sec-label">Protection contre les Attaques XSS</div>
+          <div class="sec-desc">Toutes les données affichées dans l'interface passent par <code>htmlspecialchars()</code>. Si un utilisateur injecte du JavaScript malveillant, il sera affiché comme texte, pas exécuté.</div>
+        </div>
+      </div>
+    </div>
+    <div class="notes-box" style="margin-top:12px">
+      <div class="notes-label">📝 Notes</div>
+      <p class="notes-text">« La sécurité n'est pas un ajout optionnel, c'est une obligation. J'ai mis en place trois niveaux de protection : les requêtes préparées contre les injections SQL, le hashage bcrypt pour les mots de passe, et htmlspecialchars pour empêcher l'exécution de code JavaScript malveillant. Ces trois pratiques sont des standards professionnels. »</p>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 7 ── CRUD PRODUITS ═════════════ -->
+  <div class="slide" id="s7">
+    <div class="slide-header">
+      <span class="slide-num">07 / 10</span>
+      <div>
+        <div class="slide-title">Gestion des Produits – CRUD</div>
+        <div class="slide-subtitle">Create · Read · Update · Delete</div>
+      </div>
+    </div>
+    <div class="slide-body cols-2">
+      <div class="card">
+        <div class="card-title">⚙️ Opérations CRUD</div>
+        <ul>
+          <li><strong>CREATE :</strong> Formulaire d'ajout avec validation des champs</li>
+          <li><strong>READ :</strong> Affichage en tableau (admin) ou cartes (client)</li>
+          <li><strong>UPDATE :</strong> Formulaire pré-rempli pour la modification</li>
+          <li><strong>DELETE :</strong> Suppression avec confirmation</li>
+          <li>Même logique appliquée aux <strong>Catégories</strong></li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-title">🔗 Liaison Catégorie</div>
+        <ul>
+          <li>Chaque produit appartient à une catégorie</li>
+          <li>La catégorie s'affiche grâce à un SQL JOIN</li>
+          <li>L'admin choisit la catégorie dans un menu déroulant</li>
+          <li>Si une catégorie est supprimée → protection par FK</li>
+          <li>Données toujours cohérentes et intègres</li>
+        </ul>
+      </div>
+    </div>
+    <div class="notes-box" style="margin-top:20px">
+      <div class="notes-label">📝 Notes</div>
+      <p class="notes-text">« Le CRUD est le cœur fonctionnel de mon application. Pour chaque opération, j'ai une page PHP dédiée. Par exemple, pour modifier un produit, je récupère ses données existantes avec un SELECT, je les affiche dans un formulaire pré-rempli, et quand l'admin valide, j'exécute un UPDATE. C'est simple, mais c'est efficace et structuré. »</p>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 8 ── EXPÉRIENCE UTILISATEUR ════ -->
+  <div class="slide" id="s8">
+    <div class="slide-header">
+      <span class="slide-num">08 / 10</span>
+      <div>
+        <div class="slide-title">Expérience Utilisateur</div>
+        <div class="slide-subtitle">Deux interfaces pensées pour deux besoins différents</div>
+      </div>
+    </div>
+    <div class="slide-body cols-2">
+      <div class="card" style="border-color:rgba(6,182,212,.3)">
+        <div class="card-title" style="color:var(--accent2)">🛍️ Vue Client – Boutique</div>
+        <ul>
+          <li>Affichage en <strong>cartes Bootstrap</strong> (cards)</li>
+          <li>Image du produit, nom, prix et catégorie</li>
+          <li>Présentation claire et moderne</li>
+          <li>Facile à naviguer, comme une vraie boutique</li>
+          <li>Pas d'accès aux outils d'administration</li>
+        </ul>
+        <div style="margin-top:14px;background:rgba(6,182,212,.08);border-radius:8px;padding:10px 14px;font-size:12px;color:#67e8f9">
+          🎯 Objectif : donner envie d'acheter, expérience agréable
+        </div>
+      </div>
+      <div class="card" style="border-color:rgba(245,158,11,.3)">
+        <div class="card-title" style="color:var(--yellow)">📊 Vue Admin – Dashboard</div>
+        <ul>
+          <li>Affichage en <strong>tableau Bootstrap</strong></li>
+          <li>Toutes les informations sur une seule ligne</li>
+          <li>Boutons d'action : modifier, supprimer</li>
+          <li>Vue d'ensemble rapide et efficace</li>
+          <li>Accès à toutes les fonctions de gestion</li>
+        </ul>
+        <div style="margin-top:14px;background:rgba(245,158,11,.08);border-radius:8px;padding:10px 14px;font-size:12px;color:#fcd34d">
+          🎯 Objectif : efficacité maximale pour gérer le stock
+        </div>
+      </div>
+    </div>
+    <div class="notes-box" style="margin-top:20px">
+      <div class="notes-label">📝 Notes</div>
+      <p class="notes-text">« J'ai conçu deux interfaces différentes pour deux utilisateurs différents. Le client a besoin de voir les produits de façon attrayante, comme sur Amazon. L'admin a besoin de tout voir en un coup d'œil dans un tableau, pour agir rapidement. C'est la même donnée, présentée différemment selon le besoin. »</p>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 9 ── DÉFIS & SOLUTIONS ════════ -->
+  <div class="slide" id="s9">
+    <div class="slide-header">
+      <span class="slide-num">09 / 10</span>
+      <div>
+        <div class="slide-title">Défis Rencontrés & Solutions</div>
+        <div class="slide-subtitle">Ce que j'ai appris en construisant ce projet</div>
+      </div>
+    </div>
+    <div class="slide-body" style="gap:14px">
+      <div class="slide-body cols-3" style="margin:0">
+        <div class="card">
+          <div class="card-title">⚠️ Défi 1</div>
+          <ul>
+            <li style="border:none;padding-bottom:0"><strong>Protéger les routes admin</strong><br>
+            <span style="font-size:12px;color:var(--muted)">Un client ne doit jamais accéder à /admin même s'il connaît l'URL</span></li>
+          </ul>
+          <div style="margin-top:12px;background:rgba(16,185,129,.08);border-radius:8px;padding:10px;font-size:12px;color:#6ee7b7">
+            ✅ Solution : Vérification de session au début de chaque page admin. Si le rôle n'est pas "admin" → redirection immédiate.
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">⚠️ Défi 2</div>
+          <ul>
+            <li style="border:none;padding-bottom:0"><strong>Relier produits et catégories</strong><br>
+            <span style="font-size:12px;color:var(--muted)">Afficher le nom de la catégorie et pas juste son ID numérique</span></li>
+          </ul>
+          <div style="margin-top:12px;background:rgba(16,185,129,.08);border-radius:8px;padding:10px;font-size:12px;color:#6ee7b7">
+            ✅ Solution : SQL JOIN entre products et categories pour récupérer le nom en une seule requête.
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">⚠️ Défi 3</div>
+          <ul>
+            <li style="border:none;padding-bottom:0"><strong>Sécuriser les formulaires</strong><br>
+            <span style="font-size:12px;color:var(--muted)">Empêcher les injections SQL et les attaques XSS dans tous les champs</span></li>
+          </ul>
+          <div style="margin-top:12px;background:rgba(16,185,129,.08);border-radius:8px;padding:10px;font-size:12px;color:#6ee7b7">
+            ✅ Solution : PDO prepare() + bindParam() pour SQL. htmlspecialchars() pour l'affichage HTML.
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes-box" style="margin-top:16px">
+      <div class="notes-label">📝 Notes</div>
+      <p class="notes-text">« Tout projet a ses difficultés. Pour moi, le plus important était de comprendre pourquoi les problèmes de sécurité existent, pas juste comment les corriger. Par exemple, les injections SQL existent parce que le navigateur et la base de données ne distinguent pas les données des commandes. PDO résout ça en les séparant clairement. »</p>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 10 ── CONCLUSION ═══════════════ -->
+  <div class="slide" id="s10">
+    <div class="slide-header">
+      <span class="slide-num">10 / 10</span>
+      <div>
+        <div class="slide-title">Conclusion & Perspectives</div>
+        <div class="slide-subtitle">Ce qui a été réalisé et ce qui peut être amélioré</div>
+      </div>
+    </div>
+    <div class="slide-body cols-3" style="margin-bottom:16px">
+      <div class="conclusion-item">
+        <div class="conclusion-icon">🔐</div>
+        <div class="conclusion-label">Authentification Sécurisée</div>
+        <div class="conclusion-desc">Hash bcrypt, sessions PHP, contrôle de rôles</div>
+      </div>
+      <div class="conclusion-item">
+        <div class="conclusion-icon">📦</div>
+        <div class="conclusion-label">CRUD Complet</div>
+        <div class="conclusion-desc">Produits et catégories entièrement gérables</div>
+      </div>
+      <div class="conclusion-item">
+        <div class="conclusion-icon">🛡️</div>
+        <div class="conclusion-label">Triple Sécurité</div>
+        <div class="conclusion-desc">Anti-SQL Injection, XSS, et routes protégées</div>
+      </div>
+      <div class="conclusion-item">
+        <div class="conclusion-icon">🎨</div>
+        <div class="conclusion-label">Double Interface</div>
+        <div class="conclusion-desc">Boutique cards pour clients, tableau pour admins</div>
+      </div>
+      <div class="conclusion-item" style="border-color:rgba(6,182,212,.3)">
+        <div class="conclusion-icon">🚀</div>
+        <div class="conclusion-label">Perspective 1</div>
+        <div class="conclusion-desc">Ajouter un panier et un système de commandes</div>
+      </div>
+      <div class="conclusion-item" style="border-color:rgba(245,158,11,.3)">
+        <div class="conclusion-icon">🌐</div>
+        <div class="conclusion-label">Perspective 2</div>
+        <div class="conclusion-desc">Passer à une API REST avec frontend React</div>
+      </div>
+    </div>
+    <div class="notes-box">
+      <div class="notes-label">📝 Notes</div>
+      <p class="notes-text">« Pour conclure, ce projet m'a permis de maîtriser le développement web full-stack : la logique serveur avec PHP, la gestion des données avec MySQL, et la conception d'interfaces avec Bootstrap. J'ai appliqué les bonnes pratiques de sécurité dès le début. En perspective, je souhaiterais ajouter un système de panier et de paiement, et pourquoi pas migrer vers une architecture API REST. Je suis maintenant prêt pour vos questions. Merci. »</p>
+    </div>
+  </div>
+
+</div><!-- /slides -->
+
+<!-- Navigation inside main-area -->
+<div class="nav">
+  <button class="nav-btn" id="prev" onclick="go(-1)" disabled>← Précédent</button>
+  <span class="nav-counter" id="counter">1 / 10</span>
+  <button class="nav-btn" id="next" onclick="go(1)">Suivant →</button>
+  <button class="nav-btn" id="toggle-notes-btn" onclick="toggleNotes()" style="background:rgba(16,185,129,.15);border-color:rgba(16,185,129,.4);color:#6ee7b7">📝 Mes Notes</button>
+</div>
+
+</div><!-- /main-area -->
+
+<!-- Notes side panel -->
+<div id="notes-panel" class="hidden">
+  <div class="notes-panel-header">
+    <span class="notes-panel-title">📝 Mes Notes</span>
+    <button class="notes-close-btn" onclick="toggleNotes()">✕</button>
+  </div>
+  <div class="notes-current">
+    <div class="notes-current-label">▶ Slide en cours</div>
+    <div class="notes-current-num" id="notes-cur-num">Slide 1</div>
+    <div class="notes-current-text" id="notes-cur-text"></div>
+  </div>
+  <div class="notes-list" id="notes-list"></div>
+</div>
+
+<script>
+  // ── Notes data (extracted from hidden .notes-box elements) ──
+  const notesData = [
+    { title: "Titre – Introduction", text: "« Bonjour, je m'appelle [Votre Nom]. Aujourd'hui je vais vous présenter mon projet : un Système de Gestion E-Commerce complet, développé en PHP avec PDO, MySQL pour la base de données, et Bootstrap 5 pour l'interface. Ce projet couvre les besoins réels d'une boutique en ligne : gérer les produits et garantir la sécurité des données. »" },
+    { title: "Problématique & Objectifs", text: "« Ce projet répond à un besoin concret : comment créer une plateforme qui serve à la fois l'administrateur qui gère le stock, et le client qui veut acheter facilement ? J'ai choisi de séparer clairement ces deux rôles pour que chacun ait exactement les fonctions dont il a besoin, ni plus, ni moins. »" },
+    { title: "Stack Technique", text: "« J'ai choisi PHP car c'est un langage mature, idéal pour le web côté serveur. PDO m'a permis de sécuriser toutes mes requêtes. MySQL est parfait pour stocker des données relationnelles. Et Bootstrap 5 m'a fait gagner beaucoup de temps sur la partie visuelle, tout en garantissant une interface propre et professionnelle. »" },
+    { title: "Architecture de la Base de Données", text: "« Ma base de données est relationnelle : les produits sont liés aux catégories via une clé étrangère. Cela évite la duplication des données. Pour afficher un produit avec son nom de catégorie, j'utilise un SQL JOIN. Par exemple : SELECT products.nom, categories.nom FROM products JOIN categories ON products.category_id = categories.id. »" },
+    { title: "Authentification & Rôles", text: "« Quand un utilisateur se connecte, je vérifie son mot de passe avec password_verify(). Si c'est correct, je stocke son rôle dans la session PHP. L'admin accède au tableau de bord pour gérer les produits et les catégories. Le client accède uniquement à la boutique. Si un client essaie d'aller sur /admin, il est automatiquement redirigé. C'est ce que j'appelle le système de \"Gardiens de routes\". »" },
+    { title: "Sécurité de l'Application", text: "« La sécurité n'est pas un ajout optionnel, c'est une obligation. J'ai mis en place trois niveaux de protection : les requêtes préparées contre les injections SQL, le hashage bcrypt pour les mots de passe, et htmlspecialchars pour empêcher l'exécution de code JavaScript malveillant. Ces trois pratiques sont des standards professionnels. »" },
+    { title: "Gestion des Produits – CRUD", text: "« Le CRUD est le cœur fonctionnel de mon application. Pour chaque opération, j'ai une page PHP dédiée. Par exemple, pour modifier un produit, je récupère ses données existantes avec un SELECT, je les affiche dans un formulaire pré-rempli, et quand l'admin valide, j'exécute un UPDATE. C'est simple, mais c'est efficace et structuré. »" },
+    { title: "Expérience Utilisateur", text: "« J'ai conçu deux interfaces différentes pour deux utilisateurs différents. Le client a besoin de voir les produits de façon attrayante, comme sur Amazon. L'admin a besoin de tout voir en un coup d'œil dans un tableau, pour agir rapidement. C'est la même donnée, présentée différemment selon le besoin. »" },
+    { title: "Défis Rencontrés & Solutions", text: "« Tout projet a ses difficultés. Pour moi, le plus important était de comprendre pourquoi les problèmes de sécurité existent, pas juste comment les corriger. Par exemple, les injections SQL existent parce que le navigateur et la base de données ne distinguent pas les données des commandes. PDO résout ça en les séparant clairement. »" },
+    { title: "Conclusion & Perspectives", text: "« Pour conclure, ce projet m'a permis de maîtriser le développement web full-stack : la logique serveur avec PHP, la gestion des données avec MySQL, et la conception d'interfaces avec Bootstrap. J'ai appliqué les bonnes pratiques de sécurité dès le début. En perspective, je souhaiterais ajouter un système de panier et de paiement, et pourquoi pas migrer vers une architecture API REST. Je suis maintenant prêt pour vos questions. Merci. »" }
+  ];
+
+  let cur = 0;
+  let panelOpen = false;
+  const slides = document.querySelectorAll('.slide');
+  const total = slides.length;
+
+  // ── Build the notes list ────────────────────────
+  function buildNotesList() {
+    const list = document.getElementById('notes-list');
+    list.innerHTML = notesData.map((n, i) => `
+      <div class="note-row ${i === 0 ? 'active' : ''}" id="nrow-${i}" onclick="jumpTo(${i})">
+        <div class="note-row-num">${i+1}</div>
+        <div style="min-width:0">
+          <div class="note-row-title">${n.title}</div>
+          <div class="note-row-preview">${n.text}</div>
+        </div>
+      </div>`).join('');
+  }
+
+  function updateNotesPanel() {
+    document.getElementById('notes-cur-num').textContent = 'Slide ' + (cur+1) + ' – ' + notesData[cur].title;
+    document.getElementById('notes-cur-text').textContent = notesData[cur].text;
+    document.querySelectorAll('.note-row').forEach((el, i) => el.classList.toggle('active', i === cur));
+    const row = document.getElementById('nrow-' + cur);
+    if (row) row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function toggleNotes() {
+    panelOpen = !panelOpen;
+    document.getElementById('notes-panel').classList.toggle('hidden', !panelOpen);
+    document.getElementById('toggle-notes-btn').style.background = panelOpen
+      ? 'rgba(16,185,129,.35)' : 'rgba(16,185,129,.15)';
+    if (panelOpen) updateNotesPanel();
+  }
+
+  function jumpTo(index) {
+    const dir = index > cur ? 1 : -1;
+    while (cur !== index) go(dir);
+  }
+
+  // ── Slide navigation ────────────────────────────
+  function go(dir) {
+    slides[cur].classList.remove('active');
+    slides[cur].classList.add('exit');
+    const prev = cur;
+    cur = Math.max(0, Math.min(total - 1, cur + dir));
+    setTimeout(() => slides[prev].classList.remove('exit'), 450);
+    slides[cur].classList.add('active');
+    document.getElementById('counter').textContent = (cur + 1) + ' / ' + total;
+    document.getElementById('prev').disabled = cur === 0;
+    document.getElementById('next').disabled = cur === total - 1;
+    document.getElementById('bar').style.width = ((cur + 1) / total * 100) + '%';
+    if (panelOpen) updateNotesPanel();
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') go(1);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') go(-1);
+    if (e.key === 'n' || e.key === 'N') toggleNotes();
+  });
+
+  // ── Init ────────────────────────────────────────
+  buildNotesList();
+  document.getElementById('bar').style.width = (1 / total * 100) + '%';
+</script>
+</body>
+</html>
